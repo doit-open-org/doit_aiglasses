@@ -1,0 +1,8 @@
+{
+  "name": "ai-glasses-panel",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/protocol.test.js tests/v3Protocol.test.js tests/nativeBleEvent.test.js"
+  }
+}
