@@ -37,6 +37,9 @@ Start with the [packet codec](src/utils/v3Protocol.js), [BLE session](src/servic
 ---
 
 ## Contact
+Shop:
+
+https://www.doiting.com/product/ai-glasses/
 
 Email:
 
