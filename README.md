@@ -1,80 +1,53 @@
-# AI Glasses RN panel
+# DOIT AI Glasses
 
-RN component names:
+[中文](README_zh.md)
 
-- `2026090109340001`
-- `AiGlassesPanel` (stable local alias)
+Use the BLE V3 control channel to read battery level, change camera settings and request the glasses’ Wi-Fi hotspot. Pictures, video and audio travel over HTTP. This repository contains the full CozyLife React Native panel and the transport-independent packet codec.
 
-The panel follows the host contract used by `baoma`:
+## Connect and read the battery
 
-- `2000`: close panel
-- `2002`: panel ready
+1. Discover service **FF00**. Subscribe to **FF02** notifications before writing to **FF01**. These short UUIDs use the standard Bluetooth base UUID.
+2. Send CAPABILITY (`0x02`), then DEVICE_INFO (`0x01`). Check the protocol version and device identity. For an unbound device send BIND (`0x10`) and securely store the returned 16-byte key under the device ID. On reconnect send AUTH (`0x11`) with that key.
+3. Send DP_GET (`0x21`) for DP1. Below is a complete single-fragment FF01 write with packet ID 0 and request sequence 1. Reassemble FF02 responses, match the command and sequence, check the result, then decode the returned DP. A battery value of 80 means 80%.
 
-## BLE V3 session
-
-The panel uses the existing host third-party BLE bridge and keeps the V3
-business protocol in RN:
-
-1. restore or connect the host-provided BLE MAC;
-2. discover FF00/FF01/FF02 and request MTU 247;
-3. subscribe to FF02;
-4. use CAPABILITY as end-to-end Notify readiness proof;
-5. verify DEVICE_INFO against the launch advertisement and MAC;
-6. run BIND once and persist the 16-byte key in `NativeLocalStorage`;
-7. run AUTH after every new BLE connection;
-8. set DP32, wait for DP33=2, and read DP34/35/36;
-9. use DP36 as the HTTP base URL.
-
-The local key name is `ble_v3_key_<12-hex-device-id>`. The key is never logged
-or rendered. Server-side key backup is not implemented because the host does
-not currently expose a corresponding endpoint to this panel.
-
-This no-native-change profile requires FF01 to expose **Write only**. If FF01
-also exposes Write Without Response, the current Android host will choose the
-wrong write mode automatically.
-
-## Device protocol
-
-- Device host: `192.168.169.1`
-- Product probe: `GET /app/getproductinfo`
-- Media list: `GET /files/media.config`
-- Media download: `GET /files/<fileName>`
-
-Downloads are written to `react-native-fs` `DocumentDirectoryPath/AiGlasses`.
-Each file is first stored with a `.part` suffix, checked against the reported
-content length, and then moved to its final path.
-
-No dependency is declared by this panel. It uses modules already linked by the
-host application:
-
-- `react-native-fs`
-- `react-native-vector-icons`
-
-## Platform behavior
-
-Android opens the full system Wi-Fi settings screen with
-`android.settings.WIFI_SETTINGS`. When the app becomes active again, the panel
-checks the glasses automatically.
-
-iOS supports device probing and downloads. Public iOS APIs do not expose a
-general Wi-Fi picker deep link, so this version asks the user to connect in
-Settings > Wi-Fi and checks again when the app becomes active. The host
-`Info.plist` must contain `NSLocalNetworkUsageDescription` and allow local HTTP.
-
-Once the device SSID and passphrase contract is fixed, an iOS native bridge can
-use `NEHotspotConfigurationManager` for a user-approved join flow.
-
-## Source verification
-
-Protocol utilities can be checked without building the host app:
-
-```powershell
-npm test
+```text
+C0 00  30 21 01  01 00 01 01
 ```
+
+The first two bytes are the fragment header. The next three encode V3/request, command and sequence. The body is a TLV with tag 1, a two-byte big-endian length and the requested DP ID. For DP_SET (`0x20`), each unit contains ID, type, two-byte big-endian length and value. FF02 also carries unsolicited DP_REPORT (`0x22`) and EVENT (`0x60`). Use the codec for fragmentation at the negotiated MTU and for response parsing.
+
+## Common hardware operations
+
+| DP | Operation |
+|---|---|
+| 1 / 11 | Read battery percentage / firmware version |
+| 64 / 65 | Select normal or time-lapse video / time-lapse scene |
+| 68 / 70 | Toggle automatic call recording / select camera power mode |
+| 71 / 72 / 73 | Read Classic Bluetooth, PAN connectivity and traffic status |
+| 74 | Write panel mode after authentication (ENUM, basic 0, full 1) |
+
+## Import media
+
+Write DP32 = 1 (ENUM), wait for DP33 = 2, then read DP34–38 for the SSID, password, HTTP base URL, security and BSSID. After joining, request `/app/getproductinfo` and `/files/media.config` under that base URL. Download files from `/files/<filename>`. Event ID `0x0C` signals a hotspot client joined. Verify reachability with HTTP. During HTTP work write DP69 = 1, renew every 30 seconds, then write 0 after all requests finish. Downloading can remove the file from the glasses.
+
+## Source and tests
+
+Start with the [packet codec](src/utils/v3Protocol.js), [BLE session](src/services/v3BleSession.js), [HTTP client](src/services/glassesApi.js) and [panel integration notes](docs/panel.md). Run `npm test` with Node.js from the repository root. The interactive panel uses the CozyLife native host. Privileged cloud ownership transfers require a separately configured management service.
+
+---
+
+## Contact
+
 Email:
 
 lihonggang@doit.am
 
 YOUTUBE:
 
-https://www.youtube.com/shorts/5ZQymqnkuNY
+https://youtu.be/hPDQxNm4Gzo
+
+WeChat:
+
+![WeChat](wx.jpg)
+
+

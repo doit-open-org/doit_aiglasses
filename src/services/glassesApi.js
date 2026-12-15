@@ -1,11 +1,17 @@
+import {Platform} from 'react-native';
 import RNFS from 'react-native-fs';
 import binaryToBase64 from 'react-native/Libraries/Utilities/binaryToBase64';
+import {
+  startNativeMediaDownload,
+  stopNativeMediaDownload,
+} from './nativeFeatures';
 import {
   buildMediaUrl,
   normalizeBaseUrl,
   parseMediaList,
   safeLocalFileName,
 } from '../utils/protocol';
+import {createHotspotActivity} from './hotspotActivity';
 
 const DEVICE_HOST = '192.168.169.1';
 const DEFAULT_BASE_URL = `http://${DEVICE_HOST}`;
@@ -100,7 +106,7 @@ async function getUniqueDestination(fileName) {
   return destination;
 }
 
-async function startMediaDownload(
+async function startJsMediaDownload(
   fileName,
   onProgress,
   baseUrl = DEFAULT_BASE_URL,
@@ -293,11 +299,56 @@ async function startMediaDownload(
   return {jobId, promise};
 }
 
-function stopMediaDownload(jobId) {
+function stopJsMediaDownload(jobId) {
   const job = activeDownloads.get(jobId);
   if (!job) return;
   job.cancelled = true;
   job.controller?.abort();
+}
+
+function startMediaDownload(fileName, onProgress, baseUrl = DEFAULT_BASE_URL) {
+  if (Platform.OS === 'android' || Platform.OS === 'ios') {
+    return startNativeMediaDownload(fileName, onProgress, baseUrl);
+  }
+  return startJsMediaDownload(fileName, onProgress, baseUrl);
+}
+
+function stopMediaDownload(jobId) {
+  if (typeof jobId === 'string') {
+    stopNativeMediaDownload(jobId);
+    return;
+  }
+  stopJsMediaDownload(jobId);
+}
+
+function createHotspotMediaClient(ble) {
+  let activity;
+  function getActivity() {
+    if (!activity) activity = createHotspotActivity({
+      write: value => ble.setHotspotActivity(value),
+      onError: error => console.warn('[AiGlassesPanel] hotspot activity update failed', error),
+    });
+    return activity;
+  }
+  return {
+    getDeviceSnapshot: baseUrl => getActivity().run(() => getDeviceSnapshot(baseUrl)),
+    getMediaFiles: baseUrl => getActivity().run(() => getMediaFiles(baseUrl)),
+    async startMediaDownload(fileName, onProgress, baseUrl) {
+      const release = await getActivity().begin();
+      try {
+        const task = await startMediaDownload(fileName, onProgress, baseUrl);
+        return {...task, promise: task.promise.finally(release)};
+      } catch (error) {
+        await release();
+        throw error;
+      }
+    },
+    dispose() {
+      const previous = activity;
+      activity = null;
+      return previous ? previous.dispose() : Promise.resolve();
+    },
+  };
 }
 
 export {
@@ -308,4 +359,5 @@ export {
   getMediaFiles,
   startMediaDownload,
   stopMediaDownload,
+  createHotspotMediaClient,
 };

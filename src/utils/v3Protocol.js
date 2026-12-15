@@ -6,12 +6,14 @@ const UUIDS = Object.freeze({
 
 const COMMAND = Object.freeze({
   DEVICE_INFO: 0x01,
+  GET_JD_IDENTITY: 0x05,
   CAPABILITY: 0x02,
   BIND: 0x10,
   AUTH: 0x11,
   DP_SET: 0x20,
   DP_GET: 0x21,
   DP_REPORT: 0x22,
+  EVENT: 0x60,
 });
 
 const MESSAGE_TYPE = Object.freeze({REQ: 0x0, RSP: 0x1, NTF: 0x2});
@@ -62,6 +64,7 @@ function resolveV3GattProfile(value) {
     serviceUuid: service?.uuid || UUIDS.service,
     ctrlTxUuid: ctrlTx?.uuid || UUIDS.ctrlTx,
     ctrlRxUuid: ctrlRx?.uuid || UUIDS.ctrlRx,
+    ctrlRxNotifying: ctrlRx?.isNotifying === true,
     missing: [
       !service ? 'FF00' : '',
       !ctrlTx ? 'FF01' : '',
@@ -296,6 +299,17 @@ function splitResultBody(body) {
   return {result: bytes[3], remaining: bytes.slice(4)};
 }
 
+function parseDpSetResult(body) {
+  const response = splitResultBody(body);
+  let failures = [];
+  if (response.remaining.length) {
+    failures = parseTlvs(response.remaining)
+      .filter(item => item.tag === 0x01 && item.value.length >= 2)
+      .map(item => ({id: item.value[0], errorCode: item.value[1]}));
+  }
+  return {...response, failures};
+}
+
 function encodeDpUnit(id, type, value) {
   const bytes = value instanceof Uint8Array ? value : Uint8Array.from(value || []);
   return concatBytes([id & 0xff, type & 0xff], uint16Bytes(bytes.length), bytes);
@@ -375,6 +389,7 @@ module.exports = {
   fragmentControlPacket,
   hexToBytes,
   parseDpUnits,
+  parseDpSetResult,
   parseLogicalPacket,
   parseTlvs,
   parseV3Advertisement,

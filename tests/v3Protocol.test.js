@@ -11,6 +11,7 @@ const {
   encodeTlv,
   fragmentControlPacket,
   parseDpUnits,
+  parseDpSetResult,
   parseLogicalPacket,
   parseTlvs,
   parseV3Advertisement,
@@ -109,6 +110,22 @@ test('separates T_RESULT from response TLVs', () => {
   assert.equal(response.result, 0);
   const tlvs = parseTlvs(response.remaining);
   assert.deepEqual(Array.from(tlvs[0].value), [0x03, 0x00]);
+});
+
+test('parses per-DP failures from a partial DP_SET response', () => {
+  const body = concatBytes(
+    encodeTlv(0x00, [0x0b]),
+    encodeTlv(0x01, [66, 0x07]),
+    encodeTlv(0x01, [12, 0x08]),
+  );
+  assert.deepEqual(parseDpSetResult(body), {
+    result: 0x0b,
+    remaining: body.slice(4),
+    failures: [
+      {id: 66, errorCode: 0x07},
+      {id: 12, errorCode: 0x08},
+    ],
+  });
 });
 
 test('drops an out-of-sequence fragment context', () => {

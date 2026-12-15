@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/protocol.test.js tests/v3Protocol.test.js tests/nativeBleEvent.test.js"
+    "test": "node --test tests/protocol.test.js tests/v3Protocol.test.js tests/nativeBleEvent.test.js tests/opusOgg.test.js tests/roleApi.test.js tests/nativeFeatures.test.js tests/v3BleSession.test.js tests/hotspotActivity.test.js tests/jdActivation.test.js tests/localMedia.test.js"
   }
 }
