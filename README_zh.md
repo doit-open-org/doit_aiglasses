@@ -44,7 +44,7 @@ lihonggang@doit.am
 
 YOUTUBE:
 
-https://youtu.be/hPDQxNm4Gzo
+https://www.youtube.com/shorts/5ZQymqnkuNY
 
 微信：
 
