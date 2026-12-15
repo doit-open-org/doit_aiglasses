@@ -44,7 +44,7 @@ lihonggang@doit.am
 
 YOUTUBE:
 
-https://www.youtube.com/shorts/5ZQymqnkuNY
+https://www.youtube.com/watch?v=EB-SmDFRYO4
 
 WeChat:
 
